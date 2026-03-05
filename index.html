@@ -374,6 +374,29 @@
 				gap: 6px;
 			}
 
+			.btn-lock {
+				background: rgba(255, 255, 255, 0.06);
+				color: var(--text-muted);
+				border: 1px solid var(--border);
+				font-size: 0.9rem;
+			}
+			.btn-lock:hover {
+				background: rgba(255, 255, 255, 0.1);
+			}
+			.btn-lock.locked {
+				background: rgba(231, 76, 60, 0.1);
+				color: var(--red);
+				border-color: rgba(231, 76, 60, 0.2);
+			}
+			.btn-lock.unlocked {
+				background: rgba(46, 204, 113, 0.1);
+				color: var(--green);
+				border-color: rgba(46, 204, 113, 0.2);
+			}
+			.entry-item.locked-entry {
+				opacity: 0.6;
+			}
+
 			/* Consolidation */
 			.consol-grid {
 				display: grid;
@@ -484,25 +507,9 @@
 				padding: 16px;
 				font-size: 0.85rem;
 			}
-			.opt-suggestion {
-				padding: 14px;
-				margin-bottom: 10px;
-				background: rgba(46, 204, 113, 0.06);
-				border: 1px solid rgba(46, 204, 113, 0.15);
-				border-radius: var(--radius-sm);
-				animation: slideIn 0.3s ease-out;
-			}
-			.opt-suggestion:last-child {
-				margin-bottom: 0;
-			}
 			.opt-arrow {
 				color: var(--gold-light);
 				font-weight: 700;
-			}
-			.opt-detail {
-				font-size: 0.82rem;
-				color: var(--text-muted);
-				margin-top: 4px;
 			}
 
 			.opt-summary {
@@ -534,6 +541,93 @@
 			.apply-btn-wrap {
 				margin-top: 14px;
 				text-align: center;
+			}
+
+			/* Per-person optimization breakdown */
+			.person-changes {
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				margin-top: 14px;
+			}
+			.person-change-card {
+				background: rgba(255, 255, 255, 0.03);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				padding: 14px;
+				animation: slideIn 0.3s ease-out;
+			}
+			.person-change-card.changed {
+				border-color: rgba(46, 204, 113, 0.3);
+				background: rgba(46, 204, 113, 0.04);
+			}
+			.person-change-card .person-name {
+				font-weight: 700;
+				font-size: 0.9rem;
+				margin-bottom: 8px;
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+			.person-change-card .person-name .change-badge {
+				font-size: 0.65rem;
+				padding: 2px 8px;
+				border-radius: 20px;
+				background: rgba(46, 204, 113, 0.15);
+				color: var(--green);
+				font-weight: 600;
+			}
+			.person-change-card .person-name .no-change-badge {
+				font-size: 0.65rem;
+				padding: 2px 8px;
+				border-radius: 20px;
+				background: rgba(255, 255, 255, 0.06);
+				color: var(--text-muted);
+				font-weight: 600;
+			}
+			.denom-changes {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 8px;
+			}
+			@media (max-width: 500px) {
+				.denom-changes {
+					grid-template-columns: 1fr;
+				}
+			}
+			.denom-change {
+				text-align: center;
+				padding: 8px;
+				border-radius: 8px;
+				background: rgba(255, 255, 255, 0.03);
+				font-size: 0.8rem;
+			}
+			.denom-change.modified {
+				background: rgba(46, 204, 113, 0.08);
+				border: 1px solid rgba(46, 204, 113, 0.2);
+			}
+			.denom-change .dc-label {
+				font-size: 0.68rem;
+				text-transform: uppercase;
+				font-weight: 600;
+				margin-bottom: 4px;
+			}
+			.denom-change .dc-values {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 6px;
+				font-size: 0.85rem;
+			}
+			.denom-change .dc-before {
+				color: var(--text-muted);
+			}
+			.denom-change .dc-after {
+				font-weight: 700;
+				color: var(--green);
+			}
+			.denom-change .dc-same {
+				color: var(--text-muted);
 			}
 
 			/* Summary */
@@ -776,7 +870,19 @@
 			}
 
 			function addEntry(name, rm1, rm5, rm10) {
-				entries.push({ name, rm1: rm1 || 0, rm5: rm5 || 0, rm10: rm10 || 0 });
+				entries.push({
+					name,
+					rm1: rm1 || 0,
+					rm5: rm5 || 0,
+					rm10: rm10 || 0,
+					optimizable: true,
+				});
+				saveEntries();
+				renderAll();
+			}
+
+			function toggleOptimizable(index) {
+				entries[index].optimizable = !entries[index].optimizable;
 				saveEntries();
 				renderAll();
 			}
@@ -822,141 +928,75 @@
 				});
 			}
 
-			/**
-			 * Optimization algorithm:
-			 * Try to redistribute pieces between denominations to minimize total extra cost.
-			 *
-			 * Approach: for each pair of denoms, try shifting value from one to another
-			 * in multiples that make sense, and see if it reduces total extra cost.
-			 * We use a greedy search over possible moves.
-			 */
+			const DENOM_VALUE = { rm1: 1, rm5: 5, rm10: 10 };
+
+			function calcCost(pieces) {
+				let total = 0;
+				for (const d of DENOMS) {
+					const rem = pieces[d.key] % 100;
+					if (rem > 0) total += (100 - rem) * d.value;
+				}
+				return total;
+			}
+
 			function optimizeDistribution() {
 				const consol = getConsolidation();
 				const baseCost = consol.reduce((s, c) => s + c.extraCost, 0);
 				if (baseCost === 0)
-					return { suggestions: [], baseCost: 0, optimizedCost: 0 };
+					return { perPerson: [], baseCost: 0, optimizedCost: 0 };
 
 				const currentPieces = {};
 				consol.forEach((c) => {
 					currentPieces[c.key] = c.pieces;
 				});
 
-				let bestSuggestions = [];
-				let bestCost = baseCost;
-				let bestPieces = { ...currentPieces };
-
-				// try combinations of moves iteratively
+				// Ordered: prefer one-step-adjacent conversions first (10→5, 5→1)
+				// then up-conversions (1→5, 5→10), skip-steps last (10→1, 1→10)
 				const denomPairs = [
-					["rm10", "rm5"], // 1 RM10 piece -> 2 RM5 pieces
-					["rm10", "rm1"], // 1 RM10 piece -> 10 RM1 pieces
-					["rm5", "rm1"], // 1 RM5 piece -> 5 RM1 pieces
-					["rm5", "rm10"], // 2 RM5 pieces -> 1 RM10 piece
-					["rm1", "rm5"], // 5 RM1 pieces -> 1 RM5 piece
-					["rm1", "rm10"], // 10 RM1 pieces -> 1 RM10 piece
+					{ from: "rm10", to: "rm5", penalty: 0 },
+					{ from: "rm5", to: "rm1", penalty: 0 },
+					{ from: "rm1", to: "rm5", penalty: 0 },
+					{ from: "rm5", to: "rm10", penalty: 0 },
+					{ from: "rm10", to: "rm1", penalty: 0.01 },
+					{ from: "rm1", to: "rm10", penalty: 0.01 },
 				];
 
-				const denomValue = { rm1: 1, rm5: 5, rm10: 10 };
-
-				function calcCost(pieces) {
-					let total = 0;
-					for (const d of DENOMS) {
-						const rem = pieces[d.key] % 100;
-						if (rem > 0) total += (100 - rem) * d.value;
-					}
-					return total;
-				}
-
-				// greedy: repeatedly find the best single move
 				let working = { ...currentPieces };
-				let suggestions = [];
+				let moves = [];
 				let improved = true;
 
 				while (improved) {
 					improved = false;
 					let bestMove = null;
 					let bestMoveCost = calcCost(working);
+					let bestPenalty = Infinity;
 
-					for (const [from, to] of denomPairs) {
-						const fromVal = denomValue[from];
-						const toVal = denomValue[to];
-						// how many "from" pieces make one "to" unit of value
-						// We move value = fromVal * N from "from" denom to "to" denom
-						// That removes N pieces from "from" and adds (N * fromVal / toVal) pieces to "to"
-
-						const conversionRatio = fromVal / toVal; // pieces of "to" gained per piece of "from" lost
+					for (const { from, to, penalty } of denomPairs) {
+						const fromVal = DENOM_VALUE[from];
+						const toVal = DENOM_VALUE[to];
+						const conversionRatio = fromVal / toVal;
 						if (conversionRatio !== Math.round(conversionRatio * 100) / 100)
 							continue;
 
-						// try different amounts of pieces to move from "from"
 						const maxMove = working[from];
-						// find a move amount that would make remainder closer to 0 or 100
 						const fromRem = working[from] % 100;
 						const toRem = working[to] % 100;
 
-						// try moving enough to complete the "to" bundle
-						if (toRem > 0) {
-							const toNeeded = 100 - toRem;
-							// pieces of "from" needed to generate toNeeded pieces of "to"
-							let fromNeeded;
-							if (conversionRatio >= 1) {
-								fromNeeded = Math.ceil(toNeeded / conversionRatio);
-							} else {
-								fromNeeded = Math.ceil(toNeeded / conversionRatio);
-							}
-
-							if (fromNeeded > 0 && fromNeeded <= maxMove) {
-								const toPiecesGained = Math.floor(fromNeeded * conversionRatio);
-								if (toPiecesGained > 0) {
-									const test = { ...working };
-									test[from] -= fromNeeded;
-									test[to] += toPiecesGained;
-									const testCost = calcCost(test);
-									if (testCost < bestMoveCost) {
-										bestMoveCost = testCost;
-										bestMove = {
-											from,
-											to,
-											fromPieces: fromNeeded,
-											toPieces: toPiecesGained,
-											test,
-										};
-									}
-								}
-							}
-						}
-
-						// also try moving the remainder of "from" to "to"
-						if (fromRem > 0 && fromRem <= maxMove) {
-							const toPiecesGained = Math.floor(fromRem * conversionRatio);
-							if (toPiecesGained > 0) {
-								const test = { ...working };
-								test[from] -= fromRem;
-								test[to] += toPiecesGained;
-								const testCost = calcCost(test);
-								if (testCost < bestMoveCost) {
-									bestMoveCost = testCost;
-									bestMove = {
-										from,
-										to,
-										fromPieces: fromRem,
-										toPieces: toPiecesGained,
-										test,
-									};
-								}
-							}
-						}
-
-						// try small increments (1 to 100) to find hidden sweet spots
-						const step = from === "rm1" ? 5 : 1;
-						for (let n = step; n <= Math.min(maxMove, 200); n += step) {
+						const tryMove = (n) => {
+							if (n <= 0 || n > maxMove) return;
 							const toPiecesGained = Math.floor(n * conversionRatio);
-							if (toPiecesGained <= 0) continue;
+							if (toPiecesGained <= 0) return;
 							const test = { ...working };
 							test[from] -= n;
 							test[to] += toPiecesGained;
 							const testCost = calcCost(test);
-							if (testCost < bestMoveCost) {
+							// Prefer this move if cheaper, or same cost but lower penalty (adjacent denom)
+							if (
+								testCost < bestMoveCost ||
+								(testCost === bestMoveCost && penalty < bestPenalty)
+							) {
 								bestMoveCost = testCost;
+								bestPenalty = penalty;
 								bestMove = {
 									from,
 									to,
@@ -965,34 +1005,73 @@
 									test,
 								};
 							}
-						}
+						};
+
+						if (toRem > 0) tryMove(Math.ceil((100 - toRem) / conversionRatio));
+						if (fromRem > 0) tryMove(fromRem);
+
+						const step = from === "rm1" ? 5 : 1;
+						for (let n = step; n <= Math.min(maxMove, 200); n += step)
+							tryMove(n);
 					}
 
 					if (bestMove && bestMoveCost < calcCost(working)) {
 						working = bestMove.test;
-						suggestions.push({
-							from: bestMove.from,
-							to: bestMove.to,
-							fromPieces: bestMove.fromPieces,
-							toPieces: bestMove.toPieces,
-							fromValue: bestMove.fromPieces * denomValue[bestMove.from],
-							toValue: bestMove.toPieces * denomValue[bestMove.to],
-						});
+						moves.push(bestMove);
 						improved = true;
 					}
 				}
 
 				const optimizedCost = calcCost(working);
-				if (optimizedCost < baseCost) {
-					return {
-						suggestions,
-						baseCost,
-						optimizedCost,
-						optimizedPieces: working,
-					};
+				if (optimizedCost >= baseCost)
+					return { perPerson: [], baseCost, optimizedCost: baseCost };
+
+				// Distribute each move across people, preserving per-person total value.
+				// For each move (from→to), take "from" and give "to" to the SAME person.
+				const optimizedEntries = entries.map((e) => ({ ...e }));
+
+				for (const move of moves) {
+					const fromKey = move.from;
+					const toKey = move.to;
+					const fromVal = DENOM_VALUE[fromKey];
+					const toVal = DENOM_VALUE[toKey];
+					let remainingFromPieces = move.fromPieces;
+
+					const candidates = optimizedEntries
+						.map((e, i) => ({
+							i,
+							fromPcs: amountToPieces(e[fromKey], fromVal),
+						}))
+						.filter((x) => x.fromPcs > 0 && entries[x.i].optimizable !== false)
+						.sort((a, b) => b.fromPcs - a.fromPcs);
+
+					for (const { i, fromPcs } of candidates) {
+						if (remainingFromPieces <= 0) break;
+						const take = Math.min(fromPcs, remainingFromPieces);
+						const valueTransferred = take * fromVal;
+						const toPiecesGiven = valueTransferred / toVal;
+						optimizedEntries[i][fromKey] -= take * fromVal;
+						optimizedEntries[i][toKey] += toPiecesGiven * toVal;
+						remainingFromPieces -= take;
+					}
 				}
 
-				return { suggestions: [], baseCost, optimizedCost: baseCost };
+				const perPerson = entries.map((orig, i) => {
+					const opt = optimizedEntries[i];
+					const changed =
+						orig.rm1 !== opt.rm1 ||
+						orig.rm5 !== opt.rm5 ||
+						orig.rm10 !== opt.rm10;
+					return {
+						name: orig.name,
+						index: i,
+						changed,
+						before: { rm1: orig.rm1, rm5: orig.rm5, rm10: orig.rm10 },
+						after: { rm1: opt.rm1, rm5: opt.rm5, rm10: opt.rm10 },
+					};
+				});
+
+				return { perPerson, baseCost, optimizedCost, optimizedEntries };
 			}
 
 			// ---- RENDERING ----
@@ -1012,8 +1091,9 @@
 						const rm1Pieces = amountToPieces(e.rm1, 1);
 						const rm5Pieces = amountToPieces(e.rm5, 5);
 						const rm10Pieces = amountToPieces(e.rm10, 10);
+						const isOpt = e.optimizable !== false;
 						return `
-      <div class="entry-item">
+      <div class="entry-item ${isOpt ? "" : "locked-entry"}">
         <div class="entry-info">
           <h3>${escHtml(e.name)}</h3>
           <div class="entry-denoms">
@@ -1024,6 +1104,7 @@
           </div>
         </div>
         <div class="entry-actions">
+          <button class="btn btn-sm btn-lock ${isOpt ? "unlocked" : "locked"}" onclick="toggleOptimizable(${i})" title="${isOpt ? "Click to lock — won't be changed by optimization" : "Click to unlock — can be changed by optimization"}">${isOpt ? "🔓" : "🔒"}</button>
           <button class="btn btn-danger btn-sm" onclick="deleteEntry(${i})">✕</button>
         </div>
       </div>`;
@@ -1104,68 +1185,81 @@
 				}
 
 				const opt = optimizeDistribution();
-				if (opt.suggestions.length === 0) {
+				if (opt.perPerson.length === 0) {
 					container.innerHTML = `<div class="opt-empty">No beneficial redistributions found. You'll need to top up RM${baseCost.toLocaleString()} extra.</div>`;
 					return;
 				}
 
-				const denomLabel = { rm1: "RM1", rm5: "RM5", rm10: "RM10" };
 				const savings = opt.baseCost - opt.optimizedCost;
 
+				const renderDenomChange = (dKey, label, before, after) => {
+					const beforePcs = amountToPieces(before, DENOM_VALUE[dKey]);
+					const afterPcs = amountToPieces(after, DENOM_VALUE[dKey]);
+					const mod = before !== after;
+					return `
+						<div class="denom-change ${mod ? "modified" : ""}">
+							<div class="dc-label" style="color:var(--${dKey})">${label}</div>
+							<div class="dc-values">
+								${
+									mod
+										? `<span class="dc-before">RM${before} <small>(${beforePcs}pcs)</small></span>
+									   <span class="opt-arrow">→</span>
+									   <span class="dc-after">RM${after} <small>(${afterPcs}pcs)</small></span>`
+										: `<span class="dc-same">RM${before} <small>(${beforePcs}pcs)</small></span>`
+								}
+							</div>
+						</div>`;
+				};
+
 				container.innerHTML = `
-    <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:14px;">
-      Instead of topping up RM${baseCost.toLocaleString()}, redistribute these amounts to save money:
-    </p>
-    ${opt.suggestions
-			.map(
-				(s) => `
-      <div class="opt-suggestion">
-        <div style="font-size:0.9rem;">
-          Move <strong>RM${s.fromValue}</strong> from
-          <span style="color:var(--${s.from}); font-weight:600;">${denomLabel[s.from]}</span>
-          <span class="opt-arrow"> → </span>
-          <span style="color:var(--${s.to}); font-weight:600;">${denomLabel[s.to]}</span>
-        </div>
-        <div class="opt-detail">
-          ${s.fromPieces} pcs of ${denomLabel[s.from]} → ${s.toPieces} pcs of ${denomLabel[s.to]}
-        </div>
-      </div>`,
-			)
-			.join("")}
-    <div class="opt-summary">
-      <div class="row"><span class="label">Original extra cost</span><span>RM${opt.baseCost.toLocaleString()}</span></div>
-      <div class="row"><span class="label">After optimization</span><span class="cost-after">RM${opt.optimizedCost.toLocaleString()}</span></div>
-      <div class="row"><span class="label">You save</span><span class="savings">RM${savings.toLocaleString()}</span></div>
-    </div>
-    <div class="apply-btn-wrap">
-      <button class="btn btn-success" onclick="applyOptimization()">✓ Apply Optimization</button>
-    </div>`;
+					<p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:6px;">
+						Redistribute between denominations to save <strong style="color:var(--green)">RM${savings.toLocaleString()}</strong>.
+						Here's exactly what changes for each person:
+					</p>
+
+					<div class="person-changes">
+						${opt.perPerson
+							.map(
+								(p) => `
+							<div class="person-change-card ${p.changed ? "changed" : ""}">
+								<div class="person-name">
+									${escHtml(p.name)}
+									${
+										p.changed
+											? '<span class="change-badge">CHANGED</span>'
+											: '<span class="no-change-badge">NO CHANGE</span>'
+									}
+								</div>
+								<div class="denom-changes">
+									${renderDenomChange("rm1", "RM1", p.before.rm1, p.after.rm1)}
+									${renderDenomChange("rm5", "RM5", p.before.rm5, p.after.rm5)}
+									${renderDenomChange("rm10", "RM10", p.before.rm10, p.after.rm10)}
+								</div>
+							</div>
+						`,
+							)
+							.join("")}
+					</div>
+
+					<div class="opt-summary">
+						<div class="row"><span class="label">Original extra cost</span><span>RM${opt.baseCost.toLocaleString()}</span></div>
+						<div class="row"><span class="label">After optimization</span><span class="cost-after">RM${opt.optimizedCost.toLocaleString()}</span></div>
+						<div class="row"><span class="label">You save</span><span class="savings">RM${savings.toLocaleString()}</span></div>
+					</div>
+					<div class="apply-btn-wrap">
+						<button class="btn btn-success" onclick="applyOptimization()">✓ Apply Optimization</button>
+					</div>`;
 			}
 
 			function applyOptimization() {
 				const opt = optimizeDistribution();
-				if (!opt.optimizedPieces || opt.suggestions.length === 0) return;
+				if (!opt.optimizedEntries || opt.perPerson.length === 0) return;
 
-				// Create a virtual "adjustment" entry that represents the redistribution
-				const consol = getConsolidation();
-				const currentPieces = {};
-				consol.forEach((c) => {
-					currentPieces[c.key] = c.pieces;
-				});
-
-				const diff = {
-					rm1: (opt.optimizedPieces.rm1 - currentPieces.rm1) * 1,
-					rm5: (opt.optimizedPieces.rm5 - currentPieces.rm5) * 5,
-					rm10: (opt.optimizedPieces.rm10 - currentPieces.rm10) * 10,
-				};
-
-				// Add adjustments as separate entries for each denom that changed
-				// But better: add a single adjustment entry
-				entries.push({
-					name: "🔄 Optimization Adjustment",
-					rm1: diff.rm1,
-					rm5: diff.rm5,
-					rm10: diff.rm10,
+				// Directly update each person's entry with optimized values
+				opt.optimizedEntries.forEach((updated, i) => {
+					entries[i].rm1 = updated.rm1;
+					entries[i].rm5 = updated.rm5;
+					entries[i].rm10 = updated.rm10;
 				});
 
 				saveEntries();
