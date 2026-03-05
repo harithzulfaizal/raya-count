@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Raya Count — Eid Money Bundle Consolidator</title>
+		<meta
+			name="description"
+			content="Consolidate Eid money conversion requests for RM1, RM5, and RM10 denominations into 100-piece bundles."
+		/>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			*,
+			*::before,
+			*::after {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+
+			:root {
+				--bg: #0c0f1a;
+				--bg-card: rgba(255, 255, 255, 0.04);
+				--bg-card-hover: rgba(255, 255, 255, 0.07);
+				--border: rgba(255, 255, 255, 0.08);
+				--border-focus: rgba(212, 175, 55, 0.5);
+				--text: #e8e6e3;
+				--text-muted: #8a8a8a;
+				--gold: #d4af37;
+				--gold-light: #f0d060;
+				--green: #2ecc71;
+				--green-dark: #1a7a42;
+				--red: #e74c3c;
+				--blue: #5dade2;
+				--purple: #a78bfa;
+				--rm1: #5dade2;
+				--rm5: #a78bfa;
+				--rm10: #f0d060;
+				--shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+				--radius: 16px;
+				--radius-sm: 10px;
+			}
+
+			body {
+				font-family:
+					"Inter",
+					-apple-system,
+					sans-serif;
+				background: var(--bg);
+				color: var(--text);
+				min-height: 100vh;
+				line-height: 1.6;
+			}
+
+			.bg-pattern {
+				position: fixed;
+				inset: 0;
+				z-index: 0;
+				overflow: hidden;
+				pointer-events: none;
+			}
+			.bg-pattern::before {
+				content: "";
+				position: absolute;
+				top: -40%;
+				left: -20%;
+				width: 600px;
+				height: 600px;
+				background: radial-gradient(
+					circle,
+					rgba(212, 175, 55, 0.08) 0%,
+					transparent 70%
+				);
+				animation: float 20s ease-in-out infinite;
+			}
+			.bg-pattern::after {
+				content: "";
+				position: absolute;
+				bottom: -30%;
+				right: -10%;
+				width: 500px;
+				height: 500px;
+				background: radial-gradient(
+					circle,
+					rgba(46, 204, 113, 0.06) 0%,
+					transparent 70%
+				);
+				animation: float 25s ease-in-out infinite reverse;
+			}
+			@keyframes float {
+				0%,
+				100% {
+					transform: translate(0, 0);
+				}
+				50% {
+					transform: translate(40px, -30px);
+				}
+			}
+
+			.container {
+				position: relative;
+				z-index: 1;
+				max-width: 900px;
+				margin: 0 auto;
+				padding: 24px 16px 80px;
+			}
+
+			header {
+				text-align: center;
+				margin-bottom: 40px;
+				padding: 32px 0 24px;
+			}
+			header .emoji {
+				font-size: 2.8rem;
+				display: block;
+				margin-bottom: 8px;
+				animation: pulse 3s ease-in-out infinite;
+			}
+			@keyframes pulse {
+				0%,
+				100% {
+					transform: scale(1);
+				}
+				50% {
+					transform: scale(1.08);
+				}
+			}
+			header h1 {
+				font-size: 2rem;
+				font-weight: 800;
+				background: linear-gradient(
+					135deg,
+					var(--gold-light),
+					var(--gold),
+					var(--green)
+				);
+				-webkit-background-clip: text;
+				-webkit-text-fill-color: transparent;
+				background-clip: text;
+				letter-spacing: -0.5px;
+			}
+			header p {
+				color: var(--text-muted);
+				font-size: 0.9rem;
+				margin-top: 6px;
+			}
+
+			.card {
+				background: var(--bg-card);
+				border: 1px solid var(--border);
+				border-radius: var(--radius);
+				padding: 24px;
+				margin-bottom: 20px;
+				backdrop-filter: blur(12px);
+				box-shadow: var(--shadow);
+				transition: background 0.3s;
+			}
+			.card:hover {
+				background: var(--bg-card-hover);
+			}
+
+			.card-title {
+				font-size: 1rem;
+				font-weight: 700;
+				margin-bottom: 16px;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.card-title .icon {
+				font-size: 1.2rem;
+			}
+
+			/* Form */
+			.form-grid {
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 12px;
+			}
+			.form-row {
+				display: grid;
+				grid-template-columns: 1fr 1fr 1fr 1fr;
+				gap: 12px;
+			}
+			@media (max-width: 600px) {
+				.form-row {
+					grid-template-columns: 1fr 1fr;
+				}
+			}
+
+			label {
+				font-size: 0.75rem;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+				color: var(--text-muted);
+				margin-bottom: 4px;
+				display: block;
+			}
+			.denom-label {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+			.denom-dot {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				display: inline-block;
+			}
+			.denom-dot.rm1 {
+				background: var(--rm1);
+			}
+			.denom-dot.rm5 {
+				background: var(--rm5);
+			}
+			.denom-dot.rm10 {
+				background: var(--rm10);
+			}
+
+			input[type="text"],
+			input[type="number"] {
+				width: 100%;
+				padding: 10px 14px;
+				background: rgba(255, 255, 255, 0.05);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				color: var(--text);
+				font-family: inherit;
+				font-size: 0.95rem;
+				transition:
+					border-color 0.2s,
+					box-shadow 0.2s;
+				outline: none;
+			}
+			input:focus {
+				border-color: var(--border-focus);
+				box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+			}
+			input::placeholder {
+				color: rgba(255, 255, 255, 0.2);
+			}
+
+			.input-group {
+				display: flex;
+				flex-direction: column;
+			}
+			.input-hint {
+				font-size: 0.7rem;
+				color: var(--text-muted);
+				margin-top: 3px;
+			}
+
+			.btn {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 6px;
+				padding: 10px 20px;
+				border: none;
+				border-radius: var(--radius-sm);
+				font-family: inherit;
+				font-size: 0.85rem;
+				font-weight: 600;
+				cursor: pointer;
+				transition: all 0.2s;
+			}
+			.btn-primary {
+				background: linear-gradient(135deg, var(--gold), var(--gold-light));
+				color: #1a1a1a;
+			}
+			.btn-primary:hover {
+				transform: translateY(-1px);
+				box-shadow: 0 4px 16px rgba(212, 175, 55, 0.3);
+			}
+			.btn-primary:active {
+				transform: translateY(0);
+			}
+
+			.btn-danger {
+				background: rgba(231, 76, 60, 0.15);
+				color: var(--red);
+				border: 1px solid rgba(231, 76, 60, 0.2);
+			}
+			.btn-danger:hover {
+				background: rgba(231, 76, 60, 0.25);
+			}
+
+			.btn-success {
+				background: rgba(46, 204, 113, 0.15);
+				color: var(--green);
+				border: 1px solid rgba(46, 204, 113, 0.2);
+			}
+			.btn-success:hover {
+				background: rgba(46, 204, 113, 0.25);
+			}
+
+			.btn-sm {
+				padding: 6px 12px;
+				font-size: 0.75rem;
+			}
+
+			.form-actions {
+				display: flex;
+				gap: 10px;
+				margin-top: 4px;
+			}
+
+			/* Entries Table */
+			.entries-empty {
+				text-align: center;
+				color: var(--text-muted);
+				padding: 32px 16px;
+				font-size: 0.9rem;
+			}
+			.entries-empty .emoji {
+				font-size: 2rem;
+				display: block;
+				margin-bottom: 8px;
+			}
+
+			.entry-item {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				padding: 14px 0;
+				border-bottom: 1px solid var(--border);
+				animation: slideIn 0.3s ease-out;
+			}
+			.entry-item:last-child {
+				border-bottom: none;
+			}
+			@keyframes slideIn {
+				from {
+					opacity: 0;
+					transform: translateX(-10px);
+				}
+				to {
+					opacity: 1;
+					transform: translateX(0);
+				}
+			}
+
+			.entry-info h3 {
+				font-size: 0.95rem;
+				font-weight: 600;
+			}
+			.entry-denoms {
+				display: flex;
+				gap: 12px;
+				margin-top: 4px;
+				flex-wrap: wrap;
+			}
+			.entry-denom {
+				font-size: 0.8rem;
+				display: flex;
+				align-items: center;
+				gap: 5px;
+			}
+			.entry-denom .amount {
+				font-weight: 600;
+			}
+			.entry-denom .pieces {
+				color: var(--text-muted);
+				font-size: 0.72rem;
+			}
+
+			.entry-actions {
+				display: flex;
+				gap: 6px;
+			}
+
+			/* Consolidation */
+			.consol-grid {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 14px;
+			}
+			@media (max-width: 500px) {
+				.consol-grid {
+					grid-template-columns: 1fr;
+				}
+			}
+
+			.denom-card {
+				background: rgba(255, 255, 255, 0.03);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				padding: 16px;
+				text-align: center;
+				transition: all 0.3s;
+			}
+			.denom-card:hover {
+				border-color: rgba(255, 255, 255, 0.15);
+			}
+			.denom-card.rm1 {
+				border-top: 3px solid var(--rm1);
+			}
+			.denom-card.rm5 {
+				border-top: 3px solid var(--rm5);
+			}
+			.denom-card.rm10 {
+				border-top: 3px solid var(--rm10);
+			}
+
+			.denom-card .denom-name {
+				font-size: 0.8rem;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+				margin-bottom: 10px;
+			}
+			.denom-card.rm1 .denom-name {
+				color: var(--rm1);
+			}
+			.denom-card.rm5 .denom-name {
+				color: var(--rm5);
+			}
+			.denom-card.rm10 .denom-name {
+				color: var(--rm10);
+			}
+
+			.denom-card .stat {
+				margin-bottom: 8px;
+			}
+			.denom-card .stat-value {
+				font-size: 1.6rem;
+				font-weight: 800;
+			}
+			.denom-card .stat-label {
+				font-size: 0.7rem;
+				color: var(--text-muted);
+				text-transform: uppercase;
+			}
+
+			.denom-card .bundle-info {
+				background: rgba(255, 255, 255, 0.04);
+				border-radius: 8px;
+				padding: 8px;
+				margin-top: 8px;
+				font-size: 0.78rem;
+			}
+			.bundle-complete {
+				color: var(--green);
+				font-weight: 600;
+			}
+			.bundle-shortfall {
+				color: var(--gold-light);
+			}
+			.bundle-shortfall strong {
+				color: var(--red);
+			}
+
+			.total-bar {
+				margin-top: 16px;
+				padding: 16px;
+				background: rgba(212, 175, 55, 0.08);
+				border: 1px solid rgba(212, 175, 55, 0.15);
+				border-radius: var(--radius-sm);
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 10px;
+			}
+			.total-bar .label {
+				font-size: 0.85rem;
+				color: var(--text-muted);
+			}
+			.total-bar .value {
+				font-size: 1.3rem;
+				font-weight: 800;
+				color: var(--gold-light);
+			}
+
+			/* Optimization */
+			.opt-empty {
+				text-align: center;
+				color: var(--text-muted);
+				padding: 16px;
+				font-size: 0.85rem;
+			}
+			.opt-suggestion {
+				padding: 14px;
+				margin-bottom: 10px;
+				background: rgba(46, 204, 113, 0.06);
+				border: 1px solid rgba(46, 204, 113, 0.15);
+				border-radius: var(--radius-sm);
+				animation: slideIn 0.3s ease-out;
+			}
+			.opt-suggestion:last-child {
+				margin-bottom: 0;
+			}
+			.opt-arrow {
+				color: var(--gold-light);
+				font-weight: 700;
+			}
+			.opt-detail {
+				font-size: 0.82rem;
+				color: var(--text-muted);
+				margin-top: 4px;
+			}
+
+			.opt-summary {
+				margin-top: 14px;
+				padding: 14px;
+				background: rgba(212, 175, 55, 0.08);
+				border: 1px solid rgba(212, 175, 55, 0.15);
+				border-radius: var(--radius-sm);
+			}
+			.opt-summary .row {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				font-size: 0.85rem;
+				padding: 4px 0;
+			}
+			.opt-summary .row .label {
+				color: var(--text-muted);
+			}
+			.savings {
+				color: var(--green);
+				font-weight: 700;
+			}
+			.cost-after {
+				color: var(--gold-light);
+				font-weight: 700;
+			}
+
+			.apply-btn-wrap {
+				margin-top: 14px;
+				text-align: center;
+			}
+
+			/* Summary */
+			.summary-grid {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 14px;
+				margin-bottom: 16px;
+			}
+			@media (max-width: 500px) {
+				.summary-grid {
+					grid-template-columns: 1fr;
+				}
+			}
+
+			.summary-item {
+				text-align: center;
+				padding: 16px;
+				background: rgba(255, 255, 255, 0.03);
+				border-radius: var(--radius-sm);
+				border: 1px solid var(--border);
+			}
+			.summary-item .val {
+				font-size: 2rem;
+				font-weight: 800;
+			}
+			.summary-item .lbl {
+				font-size: 0.72rem;
+				color: var(--text-muted);
+				text-transform: uppercase;
+				margin-top: 4px;
+			}
+
+			.hidden {
+				display: none !important;
+			}
+
+			/* Progress bar for bundle */
+			.progress-bar-bg {
+				width: 100%;
+				height: 6px;
+				background: rgba(255, 255, 255, 0.08);
+				border-radius: 3px;
+				margin-top: 8px;
+				overflow: hidden;
+			}
+			.progress-bar-fill {
+				height: 100%;
+				border-radius: 3px;
+				transition: width 0.5s ease;
+			}
+			.rm1 .progress-bar-fill {
+				background: var(--rm1);
+			}
+			.rm5 .progress-bar-fill {
+				background: var(--rm5);
+			}
+			.rm10 .progress-bar-fill {
+				background: var(--rm10);
+			}
+
+			.badge {
+				display: inline-block;
+				padding: 2px 8px;
+				border-radius: 20px;
+				font-size: 0.68rem;
+				font-weight: 700;
+				text-transform: uppercase;
+			}
+			.badge-ok {
+				background: rgba(46, 204, 113, 0.15);
+				color: var(--green);
+			}
+			.badge-warn {
+				background: rgba(212, 175, 55, 0.15);
+				color: var(--gold-light);
+			}
+
+			/* Reset button */
+			.reset-section {
+				text-align: center;
+				margin-top: 12px;
+			}
+
+			.footer {
+				text-align: center;
+				padding: 24px;
+				color: var(--text-muted);
+				font-size: 0.75rem;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="bg-pattern"></div>
+
+		<div class="container">
+			<header>
+				<span class="emoji">🌙</span>
+				<h1>Raya Count</h1>
+				<p>Eid Money Bundle Consolidator</p>
+			</header>
+
+			<!-- Add Entry -->
+			<div class="card" id="entry-form-card">
+				<div class="card-title"><span class="icon">➕</span> Add Entry</div>
+				<form id="entry-form" class="form-grid" autocomplete="off">
+					<div class="input-group">
+						<label for="input-name">Person's Name</label>
+						<input
+							type="text"
+							id="input-name"
+							placeholder="e.g. Mak, Ayah, Aina…"
+							required
+						/>
+					</div>
+					<div class="form-row">
+						<div class="input-group">
+							<label class="denom-label"
+								><span class="denom-dot rm1"></span> RM1</label
+							>
+							<input
+								type="number"
+								id="input-rm1"
+								placeholder="Amount (RM)"
+								min="0"
+								value=""
+							/>
+							<span class="input-hint">in RM value</span>
+						</div>
+						<div class="input-group">
+							<label class="denom-label"
+								><span class="denom-dot rm5"></span> RM5</label
+							>
+							<input
+								type="number"
+								id="input-rm5"
+								placeholder="Amount (RM)"
+								min="0"
+								step="5"
+								value=""
+							/>
+							<span class="input-hint">multiples of 5</span>
+						</div>
+						<div class="input-group">
+							<label class="denom-label"
+								><span class="denom-dot rm10"></span> RM10</label
+							>
+							<input
+								type="number"
+								id="input-rm10"
+								placeholder="Amount (RM)"
+								min="0"
+								step="10"
+								value=""
+							/>
+							<span class="input-hint">multiples of 10</span>
+						</div>
+						<div class="input-group" style="justify-content: flex-end">
+							<label>&nbsp;</label>
+							<button type="submit" class="btn btn-primary" id="btn-add">
+								Add Entry
+							</button>
+						</div>
+					</div>
+				</form>
+			</div>
+
+			<!-- Entries List -->
+			<div class="card" id="entries-card">
+				<div class="card-title">
+					<span class="icon">👨‍👩‍👧‍👦</span> Entries
+					<span
+						id="entry-count"
+						style="
+							color: var(--text-muted);
+							font-weight: 400;
+							font-size: 0.8rem;
+							margin-left: 4px;
+						"
+					></span>
+				</div>
+				<div id="entries-list"></div>
+			</div>
+
+			<!-- Consolidation -->
+			<div class="card" id="consol-card">
+				<div class="card-title"><span class="icon">📊</span> Consolidation</div>
+				<div id="consol-content"></div>
+			</div>
+
+			<!-- Optimization -->
+			<div class="card" id="opt-card">
+				<div class="card-title">
+					<span class="icon">✨</span> Smart Optimization
+				</div>
+				<div id="opt-content"></div>
+			</div>
+
+			<!-- Reset -->
+			<div class="reset-section">
+				<button
+					class="btn btn-danger btn-sm"
+					id="btn-reset"
+					onclick="resetAll()"
+				>
+					🗑️ Reset All Entries
+				</button>
+			</div>
+
+			<div class="footer">
+				Selamat Hari Raya Aidilfitri 🌙 Maaf Zahir & Batin
+			</div>
+		</div>
+
+		<script>
+			const DENOMS = [
+				{ key: "rm1", value: 1, label: "RM1", piecesPerBundle: 100 },
+				{ key: "rm5", value: 5, label: "RM5", piecesPerBundle: 100 },
+				{ key: "rm10", value: 10, label: "RM10", piecesPerBundle: 100 },
+			];
+			const STORAGE_KEY = "rayacount_entries";
+
+			let entries = loadEntries();
+
+			function loadEntries() {
+				try {
+					const data = localStorage.getItem(STORAGE_KEY);
+					return data ? JSON.parse(data) : [];
+				} catch {
+					return [];
+				}
+			}
+
+			function saveEntries() {
+				localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+			}
+
+			function amountToPieces(amount, denomValue) {
+				return Math.round(amount / denomValue);
+			}
+
+			function addEntry(name, rm1, rm5, rm10) {
+				entries.push({ name, rm1: rm1 || 0, rm5: rm5 || 0, rm10: rm10 || 0 });
+				saveEntries();
+				renderAll();
+			}
+
+			function deleteEntry(index) {
+				entries.splice(index, 1);
+				saveEntries();
+				renderAll();
+			}
+
+			function resetAll() {
+				if (!confirm("Remove all entries? This cannot be undone.")) return;
+				entries = [];
+				saveEntries();
+				renderAll();
+			}
+
+			function getConsolidation(entryList) {
+				const totals = { rm1: 0, rm5: 0, rm10: 0 };
+				entryList = entryList || entries;
+				entryList.forEach((e) => {
+					totals.rm1 += e.rm1;
+					totals.rm5 += e.rm5;
+					totals.rm10 += e.rm10;
+				});
+
+				return DENOMS.map((d) => {
+					const totalAmount = totals[d.key];
+					const pieces = amountToPieces(totalAmount, d.value);
+					const bundles = Math.floor(pieces / 100);
+					const remainder = pieces % 100;
+					const shortfall = remainder === 0 ? 0 : 100 - remainder;
+					const extraCost = shortfall * d.value;
+					return {
+						...d,
+						totalAmount,
+						pieces,
+						bundles,
+						remainder,
+						shortfall,
+						extraCost,
+					};
+				});
+			}
+
+			/**
+			 * Optimization algorithm:
+			 * Try to redistribute pieces between denominations to minimize total extra cost.
+			 *
+			 * Approach: for each pair of denoms, try shifting value from one to another
+			 * in multiples that make sense, and see if it reduces total extra cost.
+			 * We use a greedy search over possible moves.
+			 */
+			function optimizeDistribution() {
+				const consol = getConsolidation();
+				const baseCost = consol.reduce((s, c) => s + c.extraCost, 0);
+				if (baseCost === 0)
+					return { suggestions: [], baseCost: 0, optimizedCost: 0 };
+
+				const currentPieces = {};
+				consol.forEach((c) => {
+					currentPieces[c.key] = c.pieces;
+				});
+
+				let bestSuggestions = [];
+				let bestCost = baseCost;
+				let bestPieces = { ...currentPieces };
+
+				// try combinations of moves iteratively
+				const denomPairs = [
+					["rm10", "rm5"], // 1 RM10 piece -> 2 RM5 pieces
+					["rm10", "rm1"], // 1 RM10 piece -> 10 RM1 pieces
+					["rm5", "rm1"], // 1 RM5 piece -> 5 RM1 pieces
+					["rm5", "rm10"], // 2 RM5 pieces -> 1 RM10 piece
+					["rm1", "rm5"], // 5 RM1 pieces -> 1 RM5 piece
+					["rm1", "rm10"], // 10 RM1 pieces -> 1 RM10 piece
+				];
+
+				const denomValue = { rm1: 1, rm5: 5, rm10: 10 };
+
+				function calcCost(pieces) {
+					let total = 0;
+					for (const d of DENOMS) {
+						const rem = pieces[d.key] % 100;
+						if (rem > 0) total += (100 - rem) * d.value;
+					}
+					return total;
+				}
+
+				// greedy: repeatedly find the best single move
+				let working = { ...currentPieces };
+				let suggestions = [];
+				let improved = true;
+
+				while (improved) {
+					improved = false;
+					let bestMove = null;
+					let bestMoveCost = calcCost(working);
+
+					for (const [from, to] of denomPairs) {
+						const fromVal = denomValue[from];
+						const toVal = denomValue[to];
+						// how many "from" pieces make one "to" unit of value
+						// We move value = fromVal * N from "from" denom to "to" denom
+						// That removes N pieces from "from" and adds (N * fromVal / toVal) pieces to "to"
+
+						const conversionRatio = fromVal / toVal; // pieces of "to" gained per piece of "from" lost
+						if (conversionRatio !== Math.round(conversionRatio * 100) / 100)
+							continue;
+
+						// try different amounts of pieces to move from "from"
+						const maxMove = working[from];
+						// find a move amount that would make remainder closer to 0 or 100
+						const fromRem = working[from] % 100;
+						const toRem = working[to] % 100;
+
+						// try moving enough to complete the "to" bundle
+						if (toRem > 0) {
+							const toNeeded = 100 - toRem;
+							// pieces of "from" needed to generate toNeeded pieces of "to"
+							let fromNeeded;
+							if (conversionRatio >= 1) {
+								fromNeeded = Math.ceil(toNeeded / conversionRatio);
+							} else {
+								fromNeeded = Math.ceil(toNeeded / conversionRatio);
+							}
+
+							if (fromNeeded > 0 && fromNeeded <= maxMove) {
+								const toPiecesGained = Math.floor(fromNeeded * conversionRatio);
+								if (toPiecesGained > 0) {
+									const test = { ...working };
+									test[from] -= fromNeeded;
+									test[to] += toPiecesGained;
+									const testCost = calcCost(test);
+									if (testCost < bestMoveCost) {
+										bestMoveCost = testCost;
+										bestMove = {
+											from,
+											to,
+											fromPieces: fromNeeded,
+											toPieces: toPiecesGained,
+											test,
+										};
+									}
+								}
+							}
+						}
+
+						// also try moving the remainder of "from" to "to"
+						if (fromRem > 0 && fromRem <= maxMove) {
+							const toPiecesGained = Math.floor(fromRem * conversionRatio);
+							if (toPiecesGained > 0) {
+								const test = { ...working };
+								test[from] -= fromRem;
+								test[to] += toPiecesGained;
+								const testCost = calcCost(test);
+								if (testCost < bestMoveCost) {
+									bestMoveCost = testCost;
+									bestMove = {
+										from,
+										to,
+										fromPieces: fromRem,
+										toPieces: toPiecesGained,
+										test,
+									};
+								}
+							}
+						}
+
+						// try small increments (1 to 100) to find hidden sweet spots
+						const step = from === "rm1" ? 5 : 1;
+						for (let n = step; n <= Math.min(maxMove, 200); n += step) {
+							const toPiecesGained = Math.floor(n * conversionRatio);
+							if (toPiecesGained <= 0) continue;
+							const test = { ...working };
+							test[from] -= n;
+							test[to] += toPiecesGained;
+							const testCost = calcCost(test);
+							if (testCost < bestMoveCost) {
+								bestMoveCost = testCost;
+								bestMove = {
+									from,
+									to,
+									fromPieces: n,
+									toPieces: toPiecesGained,
+									test,
+								};
+							}
+						}
+					}
+
+					if (bestMove && bestMoveCost < calcCost(working)) {
+						working = bestMove.test;
+						suggestions.push({
+							from: bestMove.from,
+							to: bestMove.to,
+							fromPieces: bestMove.fromPieces,
+							toPieces: bestMove.toPieces,
+							fromValue: bestMove.fromPieces * denomValue[bestMove.from],
+							toValue: bestMove.toPieces * denomValue[bestMove.to],
+						});
+						improved = true;
+					}
+				}
+
+				const optimizedCost = calcCost(working);
+				if (optimizedCost < baseCost) {
+					return {
+						suggestions,
+						baseCost,
+						optimizedCost,
+						optimizedPieces: working,
+					};
+				}
+
+				return { suggestions: [], baseCost, optimizedCost: baseCost };
+			}
+
+			// ---- RENDERING ----
+
+			function renderEntries() {
+				const list = document.getElementById("entries-list");
+				const count = document.getElementById("entry-count");
+				count.textContent = entries.length > 0 ? `(${entries.length})` : "";
+
+				if (entries.length === 0) {
+					list.innerHTML = `<div class="entries-empty"><span class="emoji">📝</span>No entries yet. Add your family members above!</div>`;
+					return;
+				}
+
+				list.innerHTML = entries
+					.map((e, i) => {
+						const rm1Pieces = amountToPieces(e.rm1, 1);
+						const rm5Pieces = amountToPieces(e.rm5, 5);
+						const rm10Pieces = amountToPieces(e.rm10, 10);
+						return `
+      <div class="entry-item">
+        <div class="entry-info">
+          <h3>${escHtml(e.name)}</h3>
+          <div class="entry-denoms">
+            ${e.rm1 ? `<span class="entry-denom"><span class="denom-dot rm1"></span> <span class="amount">RM${e.rm1}</span> <span class="pieces">(${rm1Pieces} pcs)</span></span>` : ""}
+            ${e.rm5 ? `<span class="entry-denom"><span class="denom-dot rm5"></span> <span class="amount">RM${e.rm5}</span> <span class="pieces">(${rm5Pieces} pcs)</span></span>` : ""}
+            ${e.rm10 ? `<span class="entry-denom"><span class="denom-dot rm10"></span> <span class="amount">RM${e.rm10}</span> <span class="pieces">(${rm10Pieces} pcs)</span></span>` : ""}
+            ${!e.rm1 && !e.rm5 && !e.rm10 ? '<span class="entry-denom" style="color:var(--text-muted)">No denominations</span>' : ""}
+          </div>
+        </div>
+        <div class="entry-actions">
+          <button class="btn btn-danger btn-sm" onclick="deleteEntry(${i})">✕</button>
+        </div>
+      </div>`;
+					})
+					.join("");
+			}
+
+			function renderConsolidation() {
+				const container = document.getElementById("consol-content");
+				if (entries.length === 0) {
+					container.innerHTML = `<div class="entries-empty" style="padding:16px;"><span style="color:var(--text-muted)">Add entries to see consolidation.</span></div>`;
+					return;
+				}
+
+				const consol = getConsolidation();
+				const totalExtraCost = consol.reduce((s, c) => s + c.extraCost, 0);
+				const totalBundles = consol.reduce(
+					(s, c) => s + (c.shortfall === 0 ? c.bundles : c.bundles + 1),
+					0,
+				);
+
+				container.innerHTML = `
+    <div class="consol-grid">
+      ${consol
+				.map((c) => {
+					const pct =
+						c.pieces === 0
+							? 0
+							: ((c.remainder === 0 ? 100 : c.remainder) / 100) * 100;
+					return `
+        <div class="denom-card ${c.key}">
+          <div class="denom-name">${c.label}</div>
+          <div class="stat">
+            <div class="stat-value">${c.pieces}</div>
+            <div class="stat-label">pieces</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" style="font-size:1.1rem;">RM${c.totalAmount.toLocaleString()}</div>
+            <div class="stat-label">total value</div>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="bundle-info">
+            ${c.bundles} bundle${c.bundles !== 1 ? "s" : ""} complete
+            ${
+							c.shortfall > 0
+								? `<br><span class="bundle-shortfall">Need <strong>${c.shortfall} more pcs</strong> for next bundle<br>(+RM${c.extraCost})</span>`
+								: c.pieces > 0
+									? `<br><span class="bundle-complete">✓ Exact bundles!</span>`
+									: ""
+						}
+          </div>
+        </div>`;
+				})
+				.join("")}
+    </div>
+    <div class="total-bar">
+      <div>
+        <div class="label">Extra cost to complete all bundles</div>
+      </div>
+      <div class="value">${totalExtraCost === 0 ? "✓ RM0 — Perfect!" : "RM" + totalExtraCost.toLocaleString()}</div>
+    </div>`;
+			}
+
+			function renderOptimization() {
+				const container = document.getElementById("opt-content");
+				if (entries.length === 0) {
+					container.innerHTML = `<div class="opt-empty">Add entries to see optimization suggestions.</div>`;
+					return;
+				}
+
+				const consol = getConsolidation();
+				const baseCost = consol.reduce((s, c) => s + c.extraCost, 0);
+				if (baseCost === 0) {
+					container.innerHTML = `<div class="opt-empty" style="color:var(--green);">🎉 All denominations already form perfect bundles! No optimization needed.</div>`;
+					return;
+				}
+
+				const opt = optimizeDistribution();
+				if (opt.suggestions.length === 0) {
+					container.innerHTML = `<div class="opt-empty">No beneficial redistributions found. You'll need to top up RM${baseCost.toLocaleString()} extra.</div>`;
+					return;
+				}
+
+				const denomLabel = { rm1: "RM1", rm5: "RM5", rm10: "RM10" };
+				const savings = opt.baseCost - opt.optimizedCost;
+
+				container.innerHTML = `
+    <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:14px;">
+      Instead of topping up RM${baseCost.toLocaleString()}, redistribute these amounts to save money:
+    </p>
+    ${opt.suggestions
+			.map(
+				(s) => `
+      <div class="opt-suggestion">
+        <div style="font-size:0.9rem;">
+          Move <strong>RM${s.fromValue}</strong> from
+          <span style="color:var(--${s.from}); font-weight:600;">${denomLabel[s.from]}</span>
+          <span class="opt-arrow"> → </span>
+          <span style="color:var(--${s.to}); font-weight:600;">${denomLabel[s.to]}</span>
+        </div>
+        <div class="opt-detail">
+          ${s.fromPieces} pcs of ${denomLabel[s.from]} → ${s.toPieces} pcs of ${denomLabel[s.to]}
+        </div>
+      </div>`,
+			)
+			.join("")}
+    <div class="opt-summary">
+      <div class="row"><span class="label">Original extra cost</span><span>RM${opt.baseCost.toLocaleString()}</span></div>
+      <div class="row"><span class="label">After optimization</span><span class="cost-after">RM${opt.optimizedCost.toLocaleString()}</span></div>
+      <div class="row"><span class="label">You save</span><span class="savings">RM${savings.toLocaleString()}</span></div>
+    </div>
+    <div class="apply-btn-wrap">
+      <button class="btn btn-success" onclick="applyOptimization()">✓ Apply Optimization</button>
+    </div>`;
+			}
+
+			function applyOptimization() {
+				const opt = optimizeDistribution();
+				if (!opt.optimizedPieces || opt.suggestions.length === 0) return;
+
+				// Create a virtual "adjustment" entry that represents the redistribution
+				const consol = getConsolidation();
+				const currentPieces = {};
+				consol.forEach((c) => {
+					currentPieces[c.key] = c.pieces;
+				});
+
+				const diff = {
+					rm1: (opt.optimizedPieces.rm1 - currentPieces.rm1) * 1,
+					rm5: (opt.optimizedPieces.rm5 - currentPieces.rm5) * 5,
+					rm10: (opt.optimizedPieces.rm10 - currentPieces.rm10) * 10,
+				};
+
+				// Add adjustments as separate entries for each denom that changed
+				// But better: add a single adjustment entry
+				entries.push({
+					name: "🔄 Optimization Adjustment",
+					rm1: diff.rm1,
+					rm5: diff.rm5,
+					rm10: diff.rm10,
+				});
+
+				saveEntries();
+				renderAll();
+			}
+
+			function renderAll() {
+				renderEntries();
+				renderConsolidation();
+				renderOptimization();
+			}
+
+			function escHtml(str) {
+				const div = document.createElement("div");
+				div.textContent = str;
+				return div.innerHTML;
+			}
+
+			// Form handler
+			document
+				.getElementById("entry-form")
+				.addEventListener("submit", function (e) {
+					e.preventDefault();
+					const name = document.getElementById("input-name").value.trim();
+					const rm1 = parseInt(document.getElementById("input-rm1").value) || 0;
+					const rm5 = parseInt(document.getElementById("input-rm5").value) || 0;
+					const rm10 =
+						parseInt(document.getElementById("input-rm10").value) || 0;
+
+					if (!name) return;
+
+					// validate multiples
+					if (rm5 % 5 !== 0) {
+						alert("RM5 amount must be a multiple of 5.");
+						return;
+					}
+					if (rm10 % 10 !== 0) {
+						alert("RM10 amount must be a multiple of 10.");
+						return;
+					}
+
+					addEntry(name, rm1, rm5, rm10);
+
+					this.reset();
+					document.getElementById("input-name").focus();
+				});
+
+			// Initial render
+			renderAll();
+		</script>
+	</body>
+</html>
